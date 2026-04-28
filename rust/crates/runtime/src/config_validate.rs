@@ -197,6 +197,26 @@ const TOP_LEVEL_FIELDS: &[FieldSpec] = &[
         name: "trustedRoots",
         expected: FieldType::StringArray,
     },
+    FieldSpec {
+        name: "provider",
+        expected: FieldType::Object,
+    },
+    FieldSpec {
+        name: "lsp",
+        expected: FieldType::Object,
+    },
+    FieldSpec {
+        name: "lspAutoStart",
+        expected: FieldType::Bool,
+    },
+    FieldSpec {
+        name: "apiTimeout",
+        expected: FieldType::Object,
+    },
+    FieldSpec {
+        name: "subagentModel",
+        expected: FieldType::String,
+    },
 ];
 
 const HOOKS_FIELDS: &[FieldSpec] = &[
@@ -307,6 +327,55 @@ const OAUTH_FIELDS: &[FieldSpec] = &[
     FieldSpec {
         name: "scopes",
         expected: FieldType::StringArray,
+    },
+];
+
+const PROVIDER_FIELDS: &[FieldSpec] = &[
+    FieldSpec {
+        name: "kind",
+        expected: FieldType::String,
+    },
+    FieldSpec {
+        name: "apiKey",
+        expected: FieldType::String,
+    },
+    FieldSpec {
+        name: "baseUrl",
+        expected: FieldType::String,
+    },
+    FieldSpec {
+        name: "model",
+        expected: FieldType::String,
+    },
+];
+
+const LSP_FIELDS: &[FieldSpec] = &[
+    FieldSpec {
+        name: "command",
+        expected: FieldType::String,
+    },
+    FieldSpec {
+        name: "args",
+        expected: FieldType::StringArray,
+    },
+    FieldSpec {
+        name: "enabled",
+        expected: FieldType::Bool,
+    },
+];
+
+const API_TIMEOUT_FIELDS: &[FieldSpec] = &[
+    FieldSpec {
+        name: "connectTimeout",
+        expected: FieldType::Number,
+    },
+    FieldSpec {
+        name: "requestTimeout",
+        expected: FieldType::Number,
+    },
+    FieldSpec {
+        name: "maxRetries",
+        expected: FieldType::Number,
     },
 ];
 
@@ -497,6 +566,47 @@ pub fn validate_config_file(
             oauth,
             OAUTH_FIELDS,
             "oauth",
+            source,
+            &path_display,
+        ));
+    }
+    if let Some(provider) = object.get("provider").and_then(JsonValue::as_object) {
+        result.merge(validate_object_keys(
+            provider,
+            PROVIDER_FIELDS,
+            "provider",
+            source,
+            &path_display,
+        ));
+    }
+    if let Some(lsp) = object.get("lsp").and_then(JsonValue::as_object) {
+        for (server_name, server_value) in lsp {
+            if let Some(server_obj) = server_value.as_object() {
+                result.merge(validate_object_keys(
+                    server_obj,
+                    LSP_FIELDS,
+                    &format!("lsp.{server_name}"),
+                    source,
+                    &path_display,
+                ));
+            } else {
+                result.errors.push(ConfigDiagnostic {
+                    path: path_display.clone(),
+                    field: format!("lsp.{server_name}"),
+                    line: None,
+                    kind: DiagnosticKind::WrongType {
+                        expected: "an object",
+                        got: json_type_label(server_value),
+                    },
+                });
+            }
+        }
+    }
+    if let Some(api_timeout) = object.get("apiTimeout").and_then(JsonValue::as_object) {
+        result.merge(validate_object_keys(
+            api_timeout,
+            API_TIMEOUT_FIELDS,
+            "apiTimeout",
             source,
             &path_display,
         ));
